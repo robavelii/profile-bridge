@@ -1,0 +1,24 @@
+{
+  "name": "profile-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome cross-account sync extension with self-hosted server",
+  "workspaces": [
+    "shared",
+    "server",
+    "extension"
+  ],
+  "scripts": {
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w extension",
+    "build:shared": "npm run build -w shared",
+    "build:server": "npm run build -w server",
+    "build:extension": "npm run build -w extension",
+    "dev:server": "npm run dev -w server",
+    "dev:extension": "npm run dev -w extension",
+    "test": "npm run test -w shared && npm run test -w server && npm run test -w extension",
+    "test:e2e": "node scripts/e2e-test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
