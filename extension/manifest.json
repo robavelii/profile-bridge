@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "profile-bridge",
+  "version": "0.1.0",
+  "description": "Sync bookmarks, extensions, and settings across Chrome profiles with end-to-end encryption",
+  "permissions": [
+    "alarms",
+    "bookmarks",
+    "storage",
+    "management",
+    "privacy",
+    "fontSettings",
+    "contentSettings"
+  ],
+  "host_permissions": [
+    "http://localhost:3847/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.ts",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "profile-bridge"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
