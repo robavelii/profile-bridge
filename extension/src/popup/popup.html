@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile Bridge</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Profile Bridge</h1>
+      <span id="status-badge" class="badge idle">—</span>
+    </header>
+
+    <section id="unpaired-view" class="hidden">
+      <p class="hint">Connect this Chrome profile to your sync group.</p>
+      <div class="tabs">
+        <button id="tab-create" class="tab active">Create group</button>
+        <button id="tab-join" class="tab">Join group</button>
+      </div>
+      <div id="create-panel">
+        <button id="btn-create" class="btn primary">Create sync group</button>
+        <div id="pairing-code-display" class="hidden">
+          <p>Share this code with your other profile:</p>
+          <code id="pairing-code"></code>
+          <p class="hint">Expires in 15 minutes</p>
+        </div>
+      </div>
+      <div id="join-panel" class="hidden">
+        <input id="join-code" type="text" placeholder="Pairing code" maxlength="8" />
+        <input id="join-label" type="text" placeholder="Device label (e.g. Work profile)" />
+        <button id="btn-join" class="btn primary">Join group</button>
+      </div>
+    </section>
+
+    <section id="passphrase-view" class="hidden">
+      <p class="hint">Set an encryption passphrase. Use the same passphrase on both profiles.</p>
+      <input id="passphrase" type="password" placeholder="Passphrase (min 8 characters)" />
+      <button id="btn-set-passphrase" class="btn primary">Unlock / set passphrase</button>
+    </section>
+
+    <section id="synced-view" class="hidden">
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Last sync</span>
+          <span id="last-sync">Never</span>
+        </div>
+        <div class="stat">
+          <span class="label">Version</span>
+          <span id="version">—</span>
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label><input type="checkbox" id="toggle-bookmarks" checked /> Bookmarks</label>
+        <label><input type="checkbox" id="toggle-extensions" checked /> Extensions</label>
+        <label><input type="checkbox" id="toggle-settings" checked /> Privacy &amp; fonts</label>
+      </div>
+
+      <p class="hint" id="sync-scope">
+        <strong>Works:</strong> bookmarks, extension list + on/off.<br />
+        <strong>Cannot sync</strong> (Chrome blocks extensions): tab groups, vertical/horizontal tabs, themes, passwords, most chrome://settings.
+      </p>
+
+      <button id="btn-sync" class="btn primary">Sync now</button>
+      <a id="link-options" href="#" class="link">Open settings &amp; restore</a>
+
+      <div id="extension-diff" class="card hidden">
+        <h3>Extension diff</h3>
+        <p id="ext-diff-summary"></p>
+        <ul id="ext-missing-list"></ul>
+      </div>
+
+      <div id="conflicts" class="card hidden">
+        <h3>Recent conflicts</h3>
+        <ul id="conflict-list"></ul>
+      </div>
+    </section>
+
+    <p id="error" class="error hidden"></p>
+  </div>
+  <script type="module" src="popup.ts"></script>
+</body>
+</html>

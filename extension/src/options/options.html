@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile Bridge Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Profile Bridge Settings</h1>
+      <p class="subtitle">End-to-end encrypted sync across Chrome profiles</p>
+    </header>
+
+    <section class="card">
+      <h2>Server</h2>
+      <label>
+        Server URL
+        <input id="server-url" type="url" placeholder="https://sync.example.com" />
+      </label>
+      <button id="btn-save-server" class="btn">Save server URL</button>
+    </section>
+
+    <section class="card">
+      <h2>Encryption</h2>
+      <p class="hint">Unlock with your passphrase to sync or restore snapshots.</p>
+      <input id="unlock-passphrase" type="password" placeholder="Passphrase" />
+      <div class="row">
+        <button id="btn-unlock" class="btn primary">Unlock</button>
+        <button id="btn-lock" class="btn">Lock</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What syncs</h2>
+      <ul class="scope-list">
+        <li><strong>Bookmarks</strong> — two-way sync (folders + links)</li>
+        <li><strong>Extensions</strong> — shared list; enable/disable mirrors if installed; missing ones need Web Store install</li>
+        <li><strong>Privacy &amp; fonts</strong> — only values Chrome lets extensions control (often few or none)</li>
+      </ul>
+      <p class="hint warn">
+        Tab groups, vertical/horizontal tabs, open tabs, themes, and passwords are not available to Chrome extensions.
+        Restoring a snapshot will not change those either.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Extension diff</h2>
+      <p class="hint">Missing extensions need a one-click install from the Web Store; enable state syncs automatically when installed.</p>
+      <button id="btn-load-ext-diff" class="btn">Load extension diff</button>
+      <ul id="ext-diff-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Snapshot restore</h2>
+      <p class="hint">Restore a previous sync state if a merge went wrong. Last 10 versions kept server-side.</p>
+      <ul id="snapshot-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Conflict journal</h2>
+      <ul id="conflict-journal"></ul>
+    </section>
+
+    <p id="status" class="status"></p>
+  </div>
+  <script type="module" src="options.ts"></script>
+</body>
+</html>
