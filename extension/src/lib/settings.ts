@@ -76,6 +76,16 @@ function buildFieldMeta(
     }
   }
 
+  for (const [key, value] of Object.entries(state.accessibilityFeatures ?? {})) {
+    const path = `accessibilityFeatures.${key}`;
+    const prevValue = previous?.accessibilityFeatures?.[key];
+    if (previous && stableStringify(prevValue) === stableStringify(value) && previousMeta[path]) {
+      meta[path] = previousMeta[path];
+    } else {
+      meta[path] = { updatedAt: now, updatedByDeviceId: deviceId };
+    }
+  }
+
   return meta;
 }
 
@@ -139,10 +149,31 @@ async function captureContentSettings(): Promise<ContentSettingEntry[]> {
   return [];
 }
 
+async function captureAccessibilityFeatures(): Promise<Record<string, unknown>> {
+  const result: Record<string, unknown> = {};
+  const features = chrome.accessibilityFeatures;
+  if (!features) return result;
+
+  for (const [key, setting] of Object.entries(features)) {
+    if (typeof setting !== 'object' || setting === null || !('get' in setting)) continue;
+    try {
+      const details = await chromeCallback<unknown>((callback) => {
+        (setting as chrome.types.ChromeSetting).get({}, callback);
+      });
+      result[key] = details;
+    } catch {
+      /* setting unavailable */
+    }
+  }
+
+  return result;
+}
+
 function settingsContentEqual(a: SettingsSyncState, b: SettingsSyncState): boolean {
   return (
     stableStringify(a.privacy) === stableStringify(b.privacy) &&
     stableStringify(a.fontSettings) === stableStringify(b.fontSettings) &&
+    stableStringify(a.accessibilityFeatures ?? {}) === stableStringify(b.accessibilityFeatures ?? {}) &&
     stableStringify(a.contentSettings) === stableStringify(b.contentSettings)
   );
 }
@@ -151,16 +182,18 @@ export async function captureSettingsState(
   deviceId: string,
   previous?: SettingsSyncState,
 ): Promise<SettingsSyncState> {
-  const [privacy, fontSettings, contentSettings] = await Promise.all([
+  const [privacy, fontSettings, contentSettings, accessibilityFeatures] = await Promise.all([
     capturePrivacySettings(),
     captureFontSettings(),
     captureContentSettings(),
+    captureAccessibilityFeatures(),
   ]);
 
   const now = new Date().toISOString();
   const candidate: SettingsSyncState = {
     privacy,
     fontSettings,
+    accessibilityFeatures,
     contentSettings,
     updatedAt: now,
     updatedByDeviceId: deviceId,
@@ -256,8 +289,39 @@ async function applyContentSettings(_entries: ContentSettingEntry[]): Promise<vo
   /* intentionally skipped — not profile-level settings */
 }
 
+async function applyAccessibilityFeatures(
+  accessibilityFeatures: Record<string, unknown>,
+): Promise<void> {
+  const features = chrome.accessibilityFeatures;
+  if (!features) return;
+
+  for (const [key, details] of Object.entries(accessibilityFeatures)) {
+    const setting = (features as unknown as Record<string, chrome.types.ChromeSetting>)[key];
+    if (!setting?.get || !setting.set) continue;
+    const desired = details as { value?: unknown };
+    if (desired.value === undefined) continue;
+
+    try {
+      const current = await new Promise<{ levelOfControl?: string }>((resolve) => {
+        setting.get({}, resolve);
+      });
+      if (current.levelOfControl !== 'controllable_by_this_extension') continue;
+
+      await new Promise<void>((resolve, reject) => {
+        setting.set({ value: desired.value }, () => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve();
+        });
+      });
+    } catch {
+      /* cannot set */
+    }
+  }
+}
+
 export async function applySettingsState(state: SettingsSyncState): Promise<void> {
   await applyPrivacySettings(state.privacy);
   await applyFontSettings(state.fontSettings);
+  await applyAccessibilityFeatures(state.accessibilityFeatures ?? {});
   await applyContentSettings(state.contentSettings);
 }

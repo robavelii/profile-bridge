@@ -23,6 +23,59 @@ function setStatus(msg: string): void {
   document.getElementById('status')!.textContent = msg;
 }
 
+async function loadWorkspaces(): Promise<void> {
+  const list = document.getElementById('workspace-list')!;
+  try {
+    const result = await send<{ workspaces: Array<{ id: string; name: string; windows: Array<{ tabs: unknown[] }> }> }>(
+      'LIST_WORKSPACES',
+    );
+    const workspaces = result.workspaces ?? [];
+    if (workspaces.length === 0) {
+      list.innerHTML = '<li>No saved workspaces yet</li>';
+      return;
+    }
+
+    list.innerHTML = workspaces.map((workspace) => {
+      const tabCount = workspace.windows.reduce((total, windowState) => total + windowState.tabs.length, 0);
+      return `<li>
+        <strong>${workspace.name}</strong> — ${tabCount} tab(s)
+        <span class="workspace-actions">
+          <button type="button" class="restore-workspace" data-id="${workspace.id}">Restore</button>
+          <button type="button" class="danger delete-workspace" data-id="${workspace.id}">Delete</button>
+        </span>
+      </li>`;
+    }).join('');
+
+    list.querySelectorAll('.restore-workspace').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = (button as HTMLElement).dataset.id!;
+        setStatus('Restoring workspace…');
+        try {
+          await send('RESTORE_WORKSPACE', { id });
+          setStatus('Workspace restored in new window(s)');
+        } catch (err) {
+          setStatus(err instanceof Error ? err.message : 'Restore failed');
+        }
+      });
+    });
+
+    list.querySelectorAll('.delete-workspace').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = (button as HTMLElement).dataset.id!;
+        try {
+          await send('DELETE_WORKSPACE', { id });
+          await loadWorkspaces();
+          setStatus('Workspace deleted');
+        } catch (err) {
+          setStatus(err instanceof Error ? err.message : 'Delete failed');
+        }
+      });
+    });
+  } catch {
+    list.innerHTML = '<li>Could not load workspaces</li>';
+  }
+}
+
 async function loadConfig(): Promise<void> {
   const config = await chrome.storage.local.get('config');
   const c = config.config as { serverUrl?: string } | undefined;
@@ -132,7 +185,54 @@ document.getElementById('btn-load-ext-diff')!.addEventListener('click', async ()
   );
 });
 
+document.getElementById('btn-save-workspace')!.addEventListener('click', async () => {
+  const name = (document.getElementById('workspace-name') as HTMLInputElement).value.trim();
+  if (!name) {
+    setStatus('Enter a workspace name');
+    return;
+  }
+  setStatus('Saving workspace…');
+  try {
+    await send('SAVE_WORKSPACE', { name });
+    (document.getElementById('workspace-name') as HTMLInputElement).value = '';
+    await loadWorkspaces();
+    setStatus('Workspace saved and queued for sync');
+  } catch (err) {
+    setStatus(err instanceof Error ? err.message : 'Failed to save workspace');
+  }
+});
+
+document.getElementById('btn-load-theme-diff')!.addEventListener('click', async () => {
+  const passphrase = (document.getElementById('unlock-passphrase') as HTMLInputElement).value;
+  if (!passphrase) {
+    setStatus('Enter passphrase to decrypt remote state');
+    return;
+  }
+  setStatus('Checking theme diff…');
+  const diff = await send<{
+    differs: boolean;
+    remoteTheme?: { themeId?: string; themeName?: string };
+    localTheme?: { themeId?: string; themeName?: string };
+  }>('GET_THEME_DIFF_FULL', { passphrase });
+
+  const result = document.getElementById('theme-diff-result')!;
+  if (!diff.differs || !diff.remoteTheme?.themeId) {
+    result.textContent = 'Themes match (or no remote theme detected).';
+    setStatus('Theme diff loaded');
+    return;
+  }
+  if (diff.localTheme?.themeId === diff.remoteTheme.themeId) {
+    result.textContent = 'Themes match.';
+    setStatus('Theme diff loaded');
+    return;
+  }
+
+  result.innerHTML = `Other profile uses <strong>${diff.remoteTheme.themeName ?? 'a theme'}</strong>. <a href="https://chromewebstore.google.com/detail/${diff.remoteTheme.themeId}" target="_blank">Install theme</a>`;
+  setStatus('Remote theme differs — install link shown');
+});
+
 loadConfig();
+loadWorkspaces();
 loadSnapshots();
 loadConflicts();
 

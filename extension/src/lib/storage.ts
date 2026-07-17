@@ -4,6 +4,7 @@ import {
   type LocalConfig,
   type SyncCategory,
   type SyncPayload,
+  type WorkspaceSyncState,
   SYNC_SCHEMA_VERSION,
 } from '@profile-bridge/shared';
 
@@ -13,6 +14,7 @@ const LAST_SNAPSHOT_KEY = 'lastSnapshot';
 const CONFLICTS_KEY = 'conflicts';
 const BOOKMARK_MAP_KEY = 'bookmarkIdMap';
 const SYNC_ID_MAP_KEY = 'syncIdToLocalMap';
+const WORKSPACE_STATE_KEY = 'workspaceSyncState';
 
 export async function getConfig(): Promise<LocalConfig> {
   const result = await chrome.storage.local.get(CONFIG_KEY);
@@ -25,7 +27,7 @@ export async function getConfig(): Promise<LocalConfig> {
     deviceLabel: config?.deviceLabel,
     passphraseSalt: config?.passphraseSalt,
     passphraseVerifier: config?.passphraseVerifier,
-    syncEnabled: config?.syncEnabled ?? { ...DEFAULT_SYNC_ENABLED },
+    syncEnabled: { ...DEFAULT_SYNC_ENABLED, ...(config?.syncEnabled ?? {}) },
     lastSyncedVersion: config?.lastSyncedVersion,
     lastSyncedAt: config?.lastSyncedAt,
     lastSyncError: config?.lastSyncError,
@@ -88,6 +90,16 @@ export async function saveBookmarkMaps(
     [BOOKMARK_MAP_KEY]: localToSync,
     [SYNC_ID_MAP_KEY]: syncToLocal,
   });
+}
+
+export async function getWorkspaceSyncState(): Promise<WorkspaceSyncState> {
+  const result = await chrome.storage.local.get(WORKSPACE_STATE_KEY);
+  const state = result[WORKSPACE_STATE_KEY] as WorkspaceSyncState | undefined;
+  return state ?? { workspaces: [], tombstones: [] };
+}
+
+export async function saveWorkspaceSyncState(state: WorkspaceSyncState): Promise<void> {
+  await chrome.storage.local.set({ [WORKSPACE_STATE_KEY]: state });
 }
 
 export function emptyPayload(): SyncPayload {

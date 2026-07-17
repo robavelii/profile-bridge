@@ -1,6 +1,6 @@
 # profile-bridge
 
-Sync bookmarks and extension lists across two Chrome profiles (different Google accounts) using a self-hosted server with end-to-end encryption.
+Sync bookmarks, extensions, settings, tab workspaces, and theme hints across two Chrome profiles (different Google accounts) using a self-hosted server with end-to-end encryption.
 
 ## Architecture
 
@@ -81,14 +81,20 @@ Sync runs automatically when bookmarks change (debounced), every 5 minutes via a
 |----------|----------|
 | **Bookmarks** | Two-way automatic sync with 3-way merge, stable sync IDs, tombstones for deletes |
 | **Extensions** | Shared list + enable/disable when installed; missing ones show Chrome Web Store install links |
+| **Privacy, fonts & accessibility** | Field-level merge for values Chrome lets extensions read/write (often few or none) |
+| **Workspaces** | Named snapshots of open http/https tabs + tab groups; save on one profile, restore manually on the other |
+| **Themes** | Detect the other profile's active theme and show a Web Store install link (no silent apply) |
 
 ### What does not sync
 
 Chrome does not expose these to extensions, so Profile Bridge cannot sync them:
 
-- Chrome settings / `chrome://settings`
-- Tab groups, vertical or horizontal tabs, open tabs
-- Themes, passwords, autofill, payment methods
+| Blocked | Why |
+|---------|-----|
+| Tab layout (vertical / horizontal) | Browser UI chrome — no API |
+| Passwords, autofill, payment methods | Deliberately walled off |
+| Silent theme application | Install still requires a user click (same as extensions) |
+| Live tab mirroring / auto-closing tabs | By design — workspaces are manual save/restore only |
 
 ## Options page
 
@@ -96,7 +102,8 @@ Open via the popup link or `chrome://extensions` → Profile Bridge → **Extens
 
 - Server URL configuration
 - Unlock/lock passphrase for session
-- Extension diff with install links
+- Workspaces (save/list/restore/delete)
+- Extension and theme diffs with install links
 - Snapshot restore (last 10 versions kept server-side)
 - Conflict journal
 

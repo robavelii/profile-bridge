@@ -4,6 +4,9 @@ import type {
   ExtensionSyncState,
   SettingsSyncState,
   SyncPayload,
+  ThemeSyncState,
+  Workspace,
+  WorkspaceSyncState,
 } from './types.js';
 
 export const ROOT_SYNC_ID = '__root__';
@@ -56,9 +59,38 @@ export function normalizeExtensionState(state: ExtensionSyncState): ExtensionSyn
 export function normalizeSettingsState(state: SettingsSyncState): SettingsSyncState {
   return {
     ...state,
+    accessibilityFeatures: state.accessibilityFeatures ?? {},
     updatedAt: state.updatedAt ?? new Date(0).toISOString(),
     updatedByDeviceId: state.updatedByDeviceId ?? 'unknown',
     fieldMeta: state.fieldMeta ?? {},
+  };
+}
+
+function normalizeWorkspace(workspace: Workspace): Workspace {
+  return {
+    ...workspace,
+    updatedAt: workspace.updatedAt ?? new Date(0).toISOString(),
+    createdByDeviceId: workspace.createdByDeviceId ?? 'unknown',
+    windows: workspace.windows.map((window) => ({
+      ...window,
+      tabs: [...window.tabs].sort((a, b) => a.index - b.index),
+      groups: [...window.groups].sort((a, b) => a.ref.localeCompare(b.ref)),
+    })),
+  };
+}
+
+export function normalizeWorkspaceState(state: WorkspaceSyncState): WorkspaceSyncState {
+  return {
+    workspaces: state.workspaces.map(normalizeWorkspace).sort((a, b) => a.name.localeCompare(b.name)),
+    tombstones: [...state.tombstones].sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}
+
+export function normalizeThemeState(state: ThemeSyncState): ThemeSyncState {
+  return {
+    ...state,
+    updatedAt: state.updatedAt ?? new Date(0).toISOString(),
+    updatedByDeviceId: state.updatedByDeviceId ?? 'unknown',
   };
 }
 
@@ -80,6 +112,14 @@ export function normalizeSyncPayload(payload: SyncPayload): SyncPayload {
 
   if (payload.settings) {
     normalized.settings = normalizeSettingsState(payload.settings);
+  }
+
+  if (payload.workspaces) {
+    normalized.workspaces = normalizeWorkspaceState(payload.workspaces);
+  }
+
+  if (payload.theme) {
+    normalized.theme = normalizeThemeState(payload.theme);
   }
 
   return normalized;
@@ -123,9 +163,37 @@ function stableContentFingerprint(payload: SyncPayload): string {
     ? {
         privacy: payload.settings.privacy,
         fontSettings: payload.settings.fontSettings,
+        accessibilityFeatures: payload.settings.accessibilityFeatures ?? {},
         contentSettings: payload.settings.contentSettings,
       }
     : null;
 
-  return JSON.stringify({ bookmarks, tombstones, extensions, settings });
+  const workspaces = (payload.workspaces?.workspaces ?? [])
+    .map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      windows: workspace.windows,
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const workspaceTombstones = (payload.workspaces?.tombstones ?? [])
+    .map((tombstone) => tombstone.id)
+    .sort();
+
+  const theme = payload.theme
+    ? {
+        themeId: payload.theme.themeId ?? null,
+        themeName: payload.theme.themeName ?? null,
+      }
+    : null;
+
+  return JSON.stringify({
+    bookmarks,
+    tombstones,
+    extensions,
+    settings,
+    workspaces,
+    workspaceTombstones,
+    theme,
+  });
 }

@@ -43,6 +43,86 @@ function formatDate(iso?: string): string {
   return new Date(iso).toLocaleString();
 }
 
+async function loadThemeDiff(): Promise<void> {
+  const summary = document.getElementById('theme-diff-summary')!;
+  const link = document.getElementById('theme-install-link')!;
+
+  try {
+    const diff = await send<{
+      differs: boolean;
+      remoteTheme?: { themeId?: string; themeName?: string };
+      localTheme?: { themeId?: string; themeName?: string };
+    }>('GET_THEME_DIFF');
+
+    if (!diff.differs || !diff.remoteTheme?.themeId) {
+      hide('theme-diff');
+      return;
+    }
+
+    if (diff.localTheme?.themeId === diff.remoteTheme.themeId) {
+      hide('theme-diff');
+      return;
+    }
+
+    show('theme-diff');
+    summary.textContent = `Other profile uses ${diff.remoteTheme.themeName ?? 'a different theme'}. Install it here:`;
+    link.innerHTML = `<a href="https://chromewebstore.google.com/detail/${diff.remoteTheme.themeId}" target="_blank">Install theme</a>`;
+  } catch {
+    hide('theme-diff');
+  }
+}
+
+async function loadWorkspaces(): Promise<void> {
+  const list = document.getElementById('workspace-list')!;
+  try {
+    const result = await send<{ workspaces: Array<{ id: string; name: string; windows: Array<{ tabs: unknown[] }> }> }>(
+      'LIST_WORKSPACES',
+    );
+    const workspaces = result.workspaces ?? [];
+    if (workspaces.length === 0) {
+      list.innerHTML = '<li>No saved workspaces yet</li>';
+      return;
+    }
+
+    list.innerHTML = workspaces.map((workspace) => {
+      const tabCount = workspace.windows.reduce((total, windowState) => total + windowState.tabs.length, 0);
+      return `<li>
+        <strong>${workspace.name}</strong> — ${tabCount} tab(s)
+        <span class="workspace-actions">
+          <button type="button" data-restore="${workspace.id}">Restore</button>
+          <button type="button" class="danger" data-delete="${workspace.id}">Delete</button>
+        </span>
+      </li>`;
+    }).join('');
+
+    list.querySelectorAll('[data-restore]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = (button as HTMLElement).dataset.restore!;
+        try {
+          await send('RESTORE_WORKSPACE', { id });
+          clearError();
+        } catch (err) {
+          showError(err instanceof Error ? err.message : 'Restore failed');
+        }
+      });
+    });
+
+    list.querySelectorAll('[data-delete]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = (button as HTMLElement).dataset.delete!;
+        try {
+          await send('DELETE_WORKSPACE', { id });
+          await loadWorkspaces();
+        } catch (err) {
+          showError(err instanceof Error ? err.message : 'Delete failed');
+        }
+      });
+    });
+  } catch {
+    list.innerHTML = '<li>Could not load workspaces</li>';
+  }
+}
+
 async function loadExtensionDiff(): Promise<void> {
   const summary = document.getElementById('ext-diff-summary')!;
   const list = document.getElementById('ext-missing-list')!;
@@ -146,6 +226,8 @@ async function refresh(): Promise<void> {
     (document.getElementById('toggle-bookmarks') as HTMLInputElement).checked = status.syncEnabled.bookmarks;
     (document.getElementById('toggle-extensions') as HTMLInputElement).checked = status.syncEnabled.extensions;
     (document.getElementById('toggle-settings') as HTMLInputElement).checked = status.syncEnabled.settings;
+    (document.getElementById('toggle-workspaces') as HTMLInputElement).checked = status.syncEnabled.workspaces;
+    (document.getElementById('toggle-themes') as HTMLInputElement).checked = status.syncEnabled.themes;
 
     const conflicts = await send<Array<{ category: string; syncId: string; winner: string }>>('GET_CONFLICTS');
     const conflictList = document.getElementById('conflict-list')!;
@@ -160,6 +242,12 @@ async function refresh(): Promise<void> {
 
     if (status.syncEnabled.extensions) {
       await loadExtensionDiff();
+    }
+    if (status.syncEnabled.workspaces) {
+      await loadWorkspaces();
+    }
+    if (status.syncEnabled.themes) {
+      await loadThemeDiff();
     }
   } catch (err) {
     showError(err instanceof Error ? err.message : 'Failed to load status');
@@ -256,6 +344,22 @@ document.getElementById('btn-sync')!.addEventListener('click', async () => {
   }
 });
 
+document.getElementById('btn-save-workspace')!.addEventListener('click', async () => {
+  const name = (document.getElementById('workspace-name') as HTMLInputElement).value.trim();
+  if (!name) {
+    showError('Enter a workspace name');
+    return;
+  }
+  try {
+    await send('SAVE_WORKSPACE', { name });
+    (document.getElementById('workspace-name') as HTMLInputElement).value = '';
+    await loadWorkspaces();
+    clearError();
+  } catch (err) {
+    showError(err instanceof Error ? err.message : 'Failed to save workspace');
+  }
+});
+
 document.getElementById('link-options')!.addEventListener('click', (e) => {
   e.preventDefault();
   chrome.runtime.openOptionsPage();
@@ -265,6 +369,8 @@ for (const [id, category] of [
   ['toggle-bookmarks', 'bookmarks'],
   ['toggle-extensions', 'extensions'],
   ['toggle-settings', 'settings'],
+  ['toggle-workspaces', 'workspaces'],
+  ['toggle-themes', 'themes'],
 ] as const) {
   document.getElementById(id)!.addEventListener('change', async (e) => {
     const enabled = (e.target as HTMLInputElement).checked;

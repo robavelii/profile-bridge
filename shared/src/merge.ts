@@ -8,6 +8,10 @@ import type {
   MergeResult,
   SettingsFieldMeta,
   SettingsSyncState,
+  ThemeSyncState,
+  Workspace,
+  WorkspaceSyncState,
+  WorkspaceTombstone,
 } from './types.js';
 
 function parseTime(iso: string | undefined): number {
@@ -279,6 +283,10 @@ function flattenSettingsValues(state: SettingsSyncState): Map<string, unknown> {
     values.set(`contentSettings.${entry.scope}.${entry.primaryPattern}`, entry);
   }
 
+  for (const [key, value] of Object.entries(state.accessibilityFeatures ?? {})) {
+    values.set(`accessibilityFeatures.${key}`, value);
+  }
+
   return values;
 }
 
@@ -308,6 +316,13 @@ function setNestedValue(
     );
     if (idx >= 0) target.contentSettings[idx] = entry;
     else target.contentSettings.push(entry);
+    return;
+  }
+
+  if (path.startsWith('accessibilityFeatures.')) {
+    const key = path.slice('accessibilityFeatures.'.length);
+    if (!target.accessibilityFeatures) target.accessibilityFeatures = {};
+    target.accessibilityFeatures[key] = value;
   }
 }
 
@@ -325,6 +340,7 @@ export function mergeSettingsStates(
   const merged: SettingsSyncState = {
     privacy: {},
     fontSettings: {},
+    accessibilityFeatures: {},
     contentSettings: [],
     updatedAt: local.updatedAt,
     updatedByDeviceId: local.updatedByDeviceId,
@@ -382,4 +398,64 @@ export function mergeSettingsStates(
   return merged;
 }
 
-export { extensionContentKey };
+function workspaceContentKey(workspace: Workspace): string {
+  return JSON.stringify({
+    name: workspace.name,
+    windows: workspace.windows,
+  });
+}
+
+function mergeWorkspaceTombstones(
+  local: WorkspaceTombstone[],
+  remote: WorkspaceTombstone[],
+): Map<string, WorkspaceTombstone> {
+  const byId = new Map<string, WorkspaceTombstone>();
+  for (const tombstone of [...local, ...remote]) {
+    const existing = byId.get(tombstone.id);
+    if (!existing || parseTime(tombstone.deletedAt) >= parseTime(existing.deletedAt)) {
+      byId.set(tombstone.id, tombstone);
+    }
+  }
+  return byId;
+}
+
+/** Union merge by workspace id with per-workspace last-writer-wins and tombstones. */
+export function mergeWorkspaceStates(
+  local: WorkspaceSyncState,
+  remote: WorkspaceSyncState,
+): WorkspaceSyncState {
+  const tombstones = mergeWorkspaceTombstones(local.tombstones, remote.tombstones);
+  const byId = new Map<string, Workspace>();
+
+  for (const workspace of [...local.workspaces, ...remote.workspaces]) {
+    const tombstone = tombstones.get(workspace.id);
+    if (tombstone && parseTime(tombstone.deletedAt) >= parseTime(workspace.updatedAt)) {
+      continue;
+    }
+
+    const existing = byId.get(workspace.id);
+    if (!existing || parseTime(workspace.updatedAt) >= parseTime(existing.updatedAt)) {
+      byId.set(workspace.id, workspace);
+    }
+  }
+
+  const activeTombstones = [...tombstones.values()].filter((tombstone) => !byId.has(tombstone.id));
+
+  return {
+    workspaces: [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    tombstones: activeTombstones.sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}
+
+/** Whole-value last-writer-wins merge for theme state. */
+export function mergeThemeStates(
+  local: ThemeSyncState | undefined,
+  remote: ThemeSyncState | undefined,
+): ThemeSyncState | undefined {
+  if (!local && !remote) return undefined;
+  if (!local) return remote;
+  if (!remote) return local;
+  return parseTime(local.updatedAt) >= parseTime(remote.updatedAt) ? local : remote;
+}
+
+export { extensionContentKey, workspaceContentKey };

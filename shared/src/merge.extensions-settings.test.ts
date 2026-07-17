@@ -56,6 +56,7 @@ describe('mergeSettingsStates', () => {
         },
       },
       fontSettings: {},
+      accessibilityFeatures: {},
       contentSettings: [],
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedByDeviceId: 'dev1',
@@ -75,6 +76,7 @@ describe('mergeSettingsStates', () => {
       fontSettings: {
         defaultFontSize: { pixelSize: 16 },
       },
+      accessibilityFeatures: {},
       contentSettings: [],
       updatedAt: '2026-01-02T00:00:00.000Z',
       updatedByDeviceId: 'dev2',
