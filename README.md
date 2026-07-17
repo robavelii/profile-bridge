@@ -1,6 +1,6 @@
 # profile-bridge
 
-Sync bookmarks, extension lists, and settings across two Chrome profiles (different Google accounts) using a self-hosted server with end-to-end encryption.
+Sync bookmarks and extension lists across two Chrome profiles (different Google accounts) using a self-hosted server with end-to-end encryption.
 
 ## Architecture
 
@@ -80,10 +80,15 @@ Sync runs automatically when bookmarks change (debounced), every 5 minutes via a
 | Category | Behavior |
 |----------|----------|
 | **Bookmarks** | Two-way automatic sync with 3-way merge, stable sync IDs, tombstones for deletes |
-| **Extensions** | List published to remote; popup/options show diff with Chrome Web Store install links |
-| **Settings** | Privacy + font size settings that Chrome marks as extension-controllable (not tab layout, tab groups, or themes) |
+| **Extensions** | Shared list + enable/disable when installed; missing ones show Chrome Web Store install links |
 
-Passwords, autofill, themes, vertical/horizontal tabs, tab groups, and most of `chrome://settings` are **not** accessible to extensions by Chrome's design.
+### What does not sync
+
+Chrome does not expose these to extensions, so Profile Bridge cannot sync them:
+
+- Chrome settings / `chrome://settings`
+- Tab groups, vertical or horizontal tabs, open tabs
+- Themes, passwords, autofill, payment methods
 
 ## Options page
 
