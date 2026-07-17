@@ -1,0 +1,11 @@
+# Replace sync.example.com with your domain.
+# Caddy will obtain TLS certificates automatically.
+
+sync.example.com {
+    reverse_proxy server:3847
+}
+
+# For local development without TLS, use:
+# :3847 {
+#     reverse_proxy server:3847
+# }

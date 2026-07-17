@@ -1,0 +1,36 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - profile-bridge-data:/app/data
+    environment:
+      - PORT=3847
+      - DB_PATH=/app/data/profile-bridge.db
+    networks:
+      - profile-bridge
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - profile-bridge
+    depends_on:
+      - server
+
+volumes:
+  profile-bridge-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  profile-bridge:

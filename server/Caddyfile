@@ -1,0 +1,13 @@
+{
+  email {$ACME_EMAIL:internal@localhost}
+}
+
+:80 {
+  encode gzip
+  reverse_proxy server:3847
+}
+
+{$SYNC_DOMAIN} {
+  encode gzip
+  reverse_proxy server:3847
+}
