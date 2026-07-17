@@ -37,12 +37,30 @@
       <ul class="scope-list">
         <li><strong>Bookmarks</strong> — two-way sync (folders + links)</li>
         <li><strong>Extensions</strong> — shared list; enable/disable mirrors if installed; missing ones need Web Store install</li>
-        <li><strong>Privacy &amp; fonts</strong> — only values Chrome lets extensions control (often few or none)</li>
+        <li><strong>Privacy, fonts &amp; accessibility</strong> — only values Chrome lets extensions control (often few or none)</li>
+        <li><strong>Workspaces</strong> — named snapshots of tabs + tab groups; save on one profile, restore manually on the other</li>
+        <li><strong>Themes</strong> — detect active theme on the other profile and offer a Web Store install link</li>
       </ul>
       <p class="hint warn">
-        Tab groups, vertical/horizontal tabs, open tabs, themes, and passwords are not available to Chrome extensions.
-        Restoring a snapshot will not change those either.
+        Tab layout (vertical/horizontal), passwords, autofill, and silent theme application are not available to Chrome extensions.
       </p>
+    </section>
+
+    <section class="card">
+      <h2>Workspaces</h2>
+      <p class="hint">Save open http/https tabs and tab groups, sync the list, then restore on demand.</p>
+      <div class="row">
+        <input id="workspace-name" type="text" placeholder="Workspace name" />
+        <button id="btn-save-workspace" class="btn">Save current windows</button>
+      </div>
+      <ul id="workspace-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Theme</h2>
+      <p class="hint">If the other profile uses a different theme, install it here (Chrome requires a user click).</p>
+      <button id="btn-load-theme-diff" class="btn">Check theme diff</button>
+      <p id="theme-diff-result"></p>
     </section>
 
     <section class="card">

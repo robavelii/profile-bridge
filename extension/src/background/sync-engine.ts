@@ -2,6 +2,8 @@ import {
   mergeBookmarkStates,
   mergeExtensionStates,
   mergeSettingsStates,
+  mergeThemeStates,
+  mergeWorkspaceStates,
   normalizeSyncPayload,
   payloadsSemanticallyEqual,
   SYNC_SCHEMA_VERSION,
@@ -19,8 +21,9 @@ import {
   isPassphraseSet,
 } from '../lib/storage.js';
 import { captureBookmarkState, applyBookmarkState, recordBookmarkDeletion, getSyncIdForLocalId } from '../lib/bookmarks.js';
-import { captureExtensionState, applyExtensionState } from '../lib/extensions.js';
+import { captureExtensionState, applyExtensionState, captureThemeState } from '../lib/extensions.js';
 import { captureSettingsState, applySettingsState } from '../lib/settings.js';
+import { captureWorkspaceState, applyMergedWorkspaceState } from '../lib/workspaces.js';
 import { resolveGroupSalt } from '../lib/group-salt.js';
 
 const PASSPHRASE_SESSION_KEY = 'sessionPassphrase';
@@ -38,6 +41,8 @@ export interface SyncLogEntry {
   bookmarkItems?: number;
   extensionItems?: number;
   settingsFields?: number;
+  workspaceItems?: number;
+  themeId?: string;
   conflicts?: number;
   extensionApplyErrors?: number;
   error?: string;
@@ -89,6 +94,12 @@ async function buildLocalPayload(
   }
   if (config.syncEnabled.settings) {
     payload.settings = await captureSettingsState(deviceId, previous.settings);
+  }
+  if (config.syncEnabled.workspaces) {
+    payload.workspaces = await captureWorkspaceState(deviceId, previous.workspaces);
+  }
+  if (config.syncEnabled.themes) {
+    payload.theme = await captureThemeState(deviceId, previous.theme);
   }
 
   return payload;
@@ -163,6 +174,7 @@ function mergePayloads(
       local.settings ?? {
         privacy: {},
         fontSettings: {},
+        accessibilityFeatures: {},
         contentSettings: [],
         updatedAt: new Date(0).toISOString(),
         updatedByDeviceId: deviceId,
@@ -170,11 +182,23 @@ function mergePayloads(
       remote.settings ?? {
         privacy: {},
         fontSettings: {},
+        accessibilityFeatures: {},
         contentSettings: [],
         updatedAt: new Date(0).toISOString(),
         updatedByDeviceId: deviceId,
       },
     );
+  }
+
+  if (local.workspaces || remote.workspaces) {
+    merged.workspaces = mergeWorkspaceStates(
+      local.workspaces ?? { workspaces: [], tombstones: [] },
+      remote.workspaces ?? { workspaces: [], tombstones: [] },
+    );
+  }
+
+  if (local.theme || remote.theme) {
+    merged.theme = mergeThemeStates(local.theme, remote.theme);
   }
 
   return { merged, conflicts: allConflicts };
@@ -259,6 +283,10 @@ async function performSyncAttempt(
     ({ extensionApplyErrors, applyErrors } = await applyPayload(normalizedMerged, config));
   }
 
+  if (normalizedMerged.workspaces) {
+    await applyMergedWorkspaceState(normalizedMerged.workspaces);
+  }
+
   if (conflicts.length > 0) {
     await appendConflicts(conflicts);
   }
@@ -279,6 +307,8 @@ async function performSyncAttempt(
     settingsFields: normalizedMerged.settings?.fieldMeta
       ? Object.keys(normalizedMerged.settings.fieldMeta).length
       : undefined,
+    workspaceItems: normalizedMerged.workspaces?.workspaces.length,
+    themeId: normalizedMerged.theme?.themeId,
     conflicts: conflicts.length,
     extensionApplyErrors: extensionApplyErrors.length,
     error: applyErrors.length > 0

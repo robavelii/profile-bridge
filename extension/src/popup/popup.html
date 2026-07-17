@@ -55,13 +55,31 @@
       <div class="toggles">
         <label><input type="checkbox" id="toggle-bookmarks" checked /> Bookmarks</label>
         <label><input type="checkbox" id="toggle-extensions" checked /> Extensions</label>
-        <label><input type="checkbox" id="toggle-settings" checked /> Privacy &amp; fonts</label>
+        <label><input type="checkbox" id="toggle-settings" checked /> Privacy, fonts &amp; a11y</label>
+        <label><input type="checkbox" id="toggle-workspaces" checked /> Workspaces</label>
+        <label><input type="checkbox" id="toggle-themes" checked /> Themes</label>
       </div>
 
       <p class="hint" id="sync-scope">
-        <strong>Works:</strong> bookmarks, extension list + on/off.<br />
-        <strong>Cannot sync</strong> (Chrome blocks extensions): tab groups, vertical/horizontal tabs, themes, passwords, most chrome://settings.
+        <strong>Works:</strong> bookmarks, extensions, saved tab workspaces, privacy/fonts/a11y (when Chrome allows), theme install links.<br />
+        <strong>Cannot sync</strong> (Chrome blocks extensions): tab layout (vertical/horizontal), passwords, autofill, silent theme apply.
       </p>
+
+      <div id="workspaces-card" class="card">
+        <h3>Workspaces</h3>
+        <p class="hint">Save open tabs + tab groups on this profile, then restore on the other.</p>
+        <div class="row">
+          <input id="workspace-name" type="text" placeholder="Workspace name" />
+          <button id="btn-save-workspace" class="btn">Save current windows</button>
+        </div>
+        <ul id="workspace-list"></ul>
+      </div>
+
+      <div id="theme-diff" class="card hidden">
+        <h3>Theme</h3>
+        <p id="theme-diff-summary"></p>
+        <p id="theme-install-link"></p>
+      </div>
 
       <button id="btn-sync" class="btn primary">Sync now</button>
       <a id="link-options" href="#" class="link">Open settings &amp; restore</a>

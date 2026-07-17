@@ -171,6 +171,40 @@ input[type="password"] {
   text-decoration: none;
 }
 
+.row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.row input[type="text"] {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.row .btn {
+  width: auto;
+  white-space: nowrap;
+}
+
+.workspace-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.workspace-actions button {
+  border: none;
+  background: none;
+  color: #1a73e8;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+}
+
+.workspace-actions button.danger {
+  color: #c62828;
+}
+
 .link {
   display: block;
   text-align: center;

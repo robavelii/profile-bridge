@@ -17,7 +17,13 @@ import {
   verifyPassphrase,
 } from '../lib/crypto.js';
 import { resolveGroupSalt } from '../lib/group-salt.js';
-import { captureExtensionState, diffExtensions } from '../lib/extensions.js';
+import { captureExtensionState, diffExtensions, captureThemeState, diffTheme } from '../lib/extensions.js';
+import {
+  saveWorkspace,
+  listWorkspaces,
+  restoreWorkspace,
+  deleteWorkspace,
+} from '../lib/workspaces.js';
 import type { LocalConfig, SyncCategory } from '@profile-bridge/shared';
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -123,6 +129,24 @@ async function loadExtensionDiff(config: LocalConfig, passphrase: string) {
     return diffExtensions(local, { extensions: [], updatedAt: '', updatedByDeviceId: '' });
   }
   return diffExtensions(local, remote.extensions);
+}
+
+async function loadThemeDiff(config: LocalConfig, passphrase: string) {
+  const local = await captureThemeState(config.deviceId!);
+  const client = new ApiClient(config.serverUrl, config.deviceToken);
+  const state = await client.getState();
+  if (!state.state) {
+    return diffTheme(local, undefined);
+  }
+  const salt = config.passphraseSalt ?? (await resolveGroupSalt(client));
+  const decrypted = await decryptPayload(
+    passphrase,
+    salt,
+    state.state.ciphertext,
+    state.state.iv,
+  );
+  const remote = JSON.parse(decrypted) as { theme?: import('@profile-bridge/shared').ThemeSyncState };
+  return diffTheme(local, remote.theme);
 }
 
 async function handleMessage(message: { type: string; [key: string]: unknown }): Promise<unknown> {
@@ -261,6 +285,59 @@ async function handleMessage(message: { type: string; [key: string]: unknown }):
         })),
         currentVersion: state.state?.version ?? 0,
       };
+    }
+
+    case 'SAVE_WORKSPACE': {
+      const config = await getConfig();
+      if (!config.deviceId) {
+        return { ok: false, error: 'Not paired' };
+      }
+      const workspace = await saveWorkspace(message.name as string, config.deviceId);
+      await scheduleSync();
+      return { ok: true, workspace };
+    }
+
+    case 'LIST_WORKSPACES':
+      return { ok: true, workspaces: await listWorkspaces() };
+
+    case 'RESTORE_WORKSPACE': {
+      await restoreWorkspace(message.id as string);
+      return { ok: true };
+    }
+
+    case 'DELETE_WORKSPACE': {
+      const config = await getConfig();
+      if (!config.deviceId) {
+        return { ok: false, error: 'Not paired' };
+      }
+      await deleteWorkspace(message.id as string, config.deviceId);
+      await scheduleSync();
+      return { ok: true };
+    }
+
+    case 'GET_THEME_DIFF': {
+      const config = await getConfig();
+      if (!config.deviceId || !config.deviceToken) {
+        return { differs: false };
+      }
+      const passphrase = await getPassphraseFromEngine();
+      if (!passphrase || !config.passphraseSalt) {
+        return {
+          differs: false,
+          note: 'Requires unlocked passphrase for full diff',
+        };
+      }
+      return loadThemeDiff(config, passphrase);
+    }
+
+    case 'GET_THEME_DIFF_FULL': {
+      const config = await getConfig();
+      const passphrase =
+        (message.passphrase as string | undefined) ?? (await getPassphraseFromEngine()) ?? '';
+      if (!config.deviceId || !config.deviceToken || !passphrase) {
+        return { differs: false };
+      }
+      return loadThemeDiff(config, passphrase);
     }
 
     default:

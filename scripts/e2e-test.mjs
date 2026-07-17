@@ -141,7 +141,27 @@ async function runTests() {
     settings: {
       privacy: {},
       fontSettings: {},
+      accessibilityFeatures: {},
       contentSettings: [],
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      updatedByDeviceId: profileA.deviceId,
+    },
+    workspaces: {
+      workspaces: [{
+        id: 'ws-work',
+        name: 'Work',
+        createdByDeviceId: profileA.deviceId,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        windows: [{
+          tabs: [{ url: 'https://example.com/work', title: 'Work', pinned: false, index: 0 }],
+          groups: [],
+        }],
+      }],
+      tombstones: [],
+    },
+    theme: {
+      themeId: 'theme-default',
+      themeName: 'Default',
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedByDeviceId: profileA.deviceId,
     },
@@ -174,6 +194,8 @@ async function runTests() {
   );
   assertEqual(decryptedB.bookmarks.items.length, 2, 'Profile B should decrypt bookmark payload');
   assertEqual(decryptedB.bookmarks.items[1].url, 'https://example.com', 'Bookmark URL preserved');
+  assertEqual(decryptedB.workspaces.workspaces.length, 1, 'Profile B should decrypt workspace payload');
+  assertEqual(decryptedB.theme.themeId, 'theme-default', 'Theme preserved');
 
   const bookmarkStateB = {
     ...decryptedB,

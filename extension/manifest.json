@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "profile-bridge",
   "version": "0.1.0",
-  "description": "Sync bookmarks, extensions, and settings across Chrome profiles with end-to-end encryption",
+  "description": "Sync bookmarks, extensions, settings, workspaces, and themes across Chrome profiles with end-to-end encryption",
   "permissions": [
     "alarms",
     "bookmarks",
@@ -10,7 +10,10 @@
     "management",
     "privacy",
     "fontSettings",
-    "contentSettings"
+    "contentSettings",
+    "tabs",
+    "tabGroups",
+    "accessibilityFeatures"
   ],
   "host_permissions": [
     "http://localhost:3847/*",

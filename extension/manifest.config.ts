@@ -4,7 +4,8 @@ const manifest: ManifestV3Export = {
   manifest_version: 3,
   name: 'Profile Bridge',
   version: '0.1.0',
-  description: 'Sync bookmarks, extensions, and settings across Chrome profiles with end-to-end encryption.',
+  description:
+    'Sync bookmarks, extensions, settings, workspaces, and themes across Chrome profiles with end-to-end encryption.',
   permissions: [
     'bookmarks',
     'storage',
@@ -13,6 +14,9 @@ const manifest: ManifestV3Export = {
     'privacy',
     'fontSettings',
     'contentSettings',
+    'tabs',
+    'tabGroups',
+    'accessibilityFeatures',
   ],
   host_permissions: ['<all_urls>'],
   background: {

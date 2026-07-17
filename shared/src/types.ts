@@ -1,10 +1,12 @@
 /** Sync categories supported in v1 */
-export type SyncCategory = 'bookmarks' | 'extensions' | 'settings';
+export type SyncCategory = 'bookmarks' | 'extensions' | 'settings' | 'workspaces' | 'themes';
 
 export const SYNC_CATEGORIES: SyncCategory[] = [
   'bookmarks',
   'extensions',
   'settings',
+  'workspaces',
+  'themes',
 ];
 
 /** Device info stored locally and on server */
@@ -93,6 +95,8 @@ export interface SyncPayload {
   bookmarks?: BookmarkSyncState;
   extensions?: ExtensionSyncState;
   settings?: SettingsSyncState;
+  workspaces?: WorkspaceSyncState;
+  theme?: ThemeSyncState;
 }
 
 export const SYNC_SCHEMA_VERSION = 1;
@@ -153,10 +157,11 @@ export interface SettingsFieldMeta {
   updatedByDeviceId: string;
 }
 
-/** Settings sync (privacy, font, content settings) */
+/** Settings sync (privacy, font, accessibility, content settings) */
 export interface SettingsSyncState {
   privacy: Record<string, unknown>;
   fontSettings: Record<string, unknown>;
+  accessibilityFeatures: Record<string, unknown>;
   contentSettings: ContentSettingEntry[];
   updatedAt: string;
   updatedByDeviceId: string;
@@ -168,6 +173,54 @@ export interface ContentSettingEntry {
   secondaryPattern?: string;
   setting: string;
   scope: string;
+}
+
+/** Named workspace: saved windows, tabs, and tab groups */
+export interface WorkspaceTab {
+  url: string;
+  title: string;
+  pinned: boolean;
+  index: number;
+  groupRef?: string;
+}
+
+export interface WorkspaceGroup {
+  ref: string;
+  title: string;
+  color: string;
+  collapsed: boolean;
+}
+
+export interface WorkspaceWindow {
+  tabs: WorkspaceTab[];
+  groups: WorkspaceGroup[];
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  createdByDeviceId: string;
+  updatedAt: string;
+  windows: WorkspaceWindow[];
+}
+
+export interface WorkspaceTombstone {
+  id: string;
+  deletedAt: string;
+  deletedByDeviceId?: string;
+}
+
+export interface WorkspaceSyncState {
+  workspaces: Workspace[];
+  tombstones: WorkspaceTombstone[];
+}
+
+/** Active Chrome theme (best-effort via management API) */
+export interface ThemeSyncState {
+  themeId?: string;
+  themeName?: string;
+  updatedAt: string;
+  updatedByDeviceId: string;
 }
 
 /** Conflict journal entry for recoverable merges */
@@ -205,6 +258,8 @@ export const DEFAULT_SYNC_ENABLED: Record<SyncCategory, boolean> = {
   bookmarks: true,
   extensions: true,
   settings: true,
+  workspaces: true,
+  themes: true,
 };
 
 /** Merge result from 3-way sync */

@@ -1,4 +1,4 @@
-import type { ExtensionSyncItem, ExtensionSyncState } from '@profile-bridge/shared';
+import type { ExtensionSyncItem, ExtensionSyncState, ThemeSyncState } from '@profile-bridge/shared';
 import { extensionContentKey, mergeExtensionStates as mergeExtensionStatesShared } from '@profile-bridge/shared';
 
 export { mergeExtensionStatesShared as mergeExtensionStates };
@@ -114,4 +114,55 @@ export function diffExtensions(
 
 export function getWebStoreUrl(extensionId: string): string {
   return `https://chromewebstore.google.com/detail/${extensionId}`;
+}
+
+function themeContentKey(state: ThemeSyncState): string {
+  return JSON.stringify({
+    themeId: state.themeId ?? null,
+    themeName: state.themeName ?? null,
+  });
+}
+
+export async function captureThemeState(
+  deviceId: string,
+  previous?: ThemeSyncState,
+): Promise<ThemeSyncState> {
+  const all = await chrome.management.getAll();
+  const theme = all.find((item) => item.type === 'theme' && item.enabled);
+  const now = new Date().toISOString();
+
+  const candidate: ThemeSyncState = {
+    themeId: theme?.id,
+    themeName: theme?.name,
+    updatedAt: now,
+    updatedByDeviceId: deviceId,
+  };
+
+  if (previous && themeContentKey(previous) === themeContentKey(candidate)) {
+    candidate.updatedAt = previous.updatedAt;
+    candidate.updatedByDeviceId = previous.updatedByDeviceId;
+  }
+
+  return candidate;
+}
+
+export function diffTheme(
+  local: ThemeSyncState | undefined,
+  remote: ThemeSyncState | undefined,
+): {
+  differs: boolean;
+  remoteTheme?: ThemeSyncState;
+  localTheme?: ThemeSyncState;
+} {
+  const localKey = themeContentKey(
+    local ?? { updatedAt: '', updatedByDeviceId: '' },
+  );
+  const remoteKey = themeContentKey(
+    remote ?? { updatedAt: '', updatedByDeviceId: '' },
+  );
+  return {
+    differs: localKey !== remoteKey,
+    remoteTheme: remote,
+    localTheme: local,
+  };
 }
